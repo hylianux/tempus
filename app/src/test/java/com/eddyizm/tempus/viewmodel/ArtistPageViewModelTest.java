@@ -25,7 +25,8 @@ public class ArtistPageViewModelTest {
     @Test
     public void sectionType_usesTheReportedReleaseType() {
         assertEquals("ep", ArtistPageViewModel.sectionType(album(10, Arrays.asList("EP"))));
-        assertEquals("live", ArtistPageViewModel.sectionType(album(1, Arrays.asList("Live", "Album"))));
+        // The full list, primary type first: "Album • Live", not just "Live".
+        assertEquals("album/live", ArtistPageViewModel.sectionType(album(1, Arrays.asList("Live", "Album"))));
     }
 
     // gonic reports [""] rather than omitting the field. Without the blank check the group

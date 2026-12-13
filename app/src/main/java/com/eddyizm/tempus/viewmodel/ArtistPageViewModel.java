@@ -1,7 +1,5 @@
 package com.eddyizm.tempus.viewmodel;
 
-import static java.util.stream.Collectors.groupingBy;
-
 import android.app.Application;
 import android.content.Context;
 import android.util.Log;
@@ -21,6 +19,7 @@ import com.eddyizm.tempus.subsonic.models.ArtistInfo2;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.util.NetworkUtil;
 import com.eddyizm.tempus.util.Preferences;
+import com.eddyizm.tempus.util.ReleaseTypeSections;
 import com.eddyizm.tempus.util.StarredSync;
 import com.eddyizm.tempus.util.FavoriteRegistry;
 
@@ -64,9 +63,7 @@ public class ArtistPageViewModel extends AndroidViewModel {
                     List<AlbumID3> primaryAlbums = allAlbums.stream()
                             .filter(sameArtist)
                             .collect(Collectors.toList());
-                    mapOfAlbums.setValue(
-                            primaryAlbums.stream()
-                                    .collect(groupingBy(ArtistPageViewModel::sectionType)));
+                    mapOfAlbums.setValue(ReleaseTypeSections.group(primaryAlbums));
 
                 } else {
                     mapOfAlbums.setValue(Collections.emptyMap());
@@ -85,32 +82,11 @@ public class ArtistPageViewModel extends AndroidViewModel {
     }
 
     /**
-     * The section an album is filed under, never blank: AlbumSectionsAdapter titles a
-     * section outside its own list from the first character of this value.
+     * The section an album is filed under, never blank: its full release type list,
+     * such as "album/bootleg/live" (see {@link ReleaseTypeSections}).
      */
     static String sectionType(AlbumID3 album) {
-        List<String> releaseTypes = album.getReleaseTypes();
-
-        if (releaseTypes != null && !releaseTypes.isEmpty() && releaseTypes.get(0) != null) {
-            String releaseType = releaseTypes.get(0).trim().toLowerCase();
-            if (!releaseType.isEmpty()) {
-                return releaseType;
-            }
-        }
-
-        return getAutoType(album);
-    }
-
-    private static String getAutoType(AlbumID3 album) {
-        // Fallback to song count if releaseTypes is not available
-        int songCount = album.getSongCount() != null ? album.getSongCount() : 0;
-        if (songCount >= 8) {
-            return "album";
-        } else if (songCount <= 2) {
-            return "single";
-        } else {
-            return "ep";
-        }
+        return ReleaseTypeSections.sectionKey(album);
     }
 
     public LiveData<Map<String, List<AlbumID3>>> getMapOfAlbums() { return mapOfAlbums; }

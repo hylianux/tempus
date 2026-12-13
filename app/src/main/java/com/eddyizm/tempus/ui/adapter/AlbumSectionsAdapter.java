@@ -15,30 +15,31 @@ import com.eddyizm.tempus.databinding.ItemArtistReleaseSectionBinding;
 import com.eddyizm.tempus.interfaces.ClickCallback;
 import com.eddyizm.tempus.subsonic.models.AlbumID3;
 import com.eddyizm.tempus.util.Constants;
+import com.eddyizm.tempus.util.ReleaseTypeSections;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public class AlbumSectionsAdapter extends RecyclerView.Adapter<AlbumSectionsAdapter.ViewHolder> {
     private final android.content.Context context;
     private final ClickCallback click;
     private ItemArtistReleaseSectionBinding view;
     private Map<String, List<AlbumID3>> albumMap;
-    private final Map<String, String> typeTitles;
-    private final List<String> orderTypes = List.of(
-            "album", "ep", "single",
-            "compilation", "soundtrack", "live", "remix"
-    );
+    private List<String> sectionKeys;
+    /** Plural headings for a section of one release type, e.g. "Albums". */
+    private final Map<String, String> sectionTitles;
+    /** Singular names joined into the heading of a combined section, e.g. "Album • Live". */
+    private final Map<String, String> typeNames;
 
     public AlbumSectionsAdapter(android.content.Context context, ClickCallback click) {
         this.click = click;
         this.context = context;
         this.albumMap = Collections.emptyMap();
-        this.typeTitles = Map.of(
+        this.sectionKeys = Collections.emptyList();
+        this.sectionTitles = Map.of(
                 "album", context.getString(R.string.artist_page_title_album_section),
                 "ep", context.getString(R.string.artist_page_title_ep_section),
                 "single", context.getString(R.string.artist_page_title_single_section),
@@ -46,6 +47,25 @@ public class AlbumSectionsAdapter extends RecyclerView.Adapter<AlbumSectionsAdap
                 "soundtrack", context.getString(R.string.artist_page_title_soundtrack_section),
                 "live", context.getString(R.string.artist_page_title_live_section),
                 "remix", context.getString(R.string.artist_page_title_remix_section)
+        );
+        this.typeNames = Map.ofEntries(
+                Map.entry("album", context.getString(R.string.release_type_album)),
+                Map.entry("broadcast", context.getString(R.string.release_type_broadcast)),
+                Map.entry("ep", context.getString(R.string.release_type_ep)),
+                Map.entry("other", context.getString(R.string.release_type_other)),
+                Map.entry("single", context.getString(R.string.release_type_single)),
+                Map.entry("audiobook", context.getString(R.string.release_type_audiobook)),
+                Map.entry("audio drama", context.getString(R.string.release_type_audio_drama)),
+                Map.entry("compilation", context.getString(R.string.release_type_compilation)),
+                Map.entry("demo", context.getString(R.string.release_type_demo)),
+                Map.entry("dj-mix", context.getString(R.string.release_type_dj_mix)),
+                Map.entry("field recording", context.getString(R.string.release_type_field_recording)),
+                Map.entry("interview", context.getString(R.string.release_type_interview)),
+                Map.entry("live", context.getString(R.string.release_type_live)),
+                Map.entry("mixtape/street", context.getString(R.string.release_type_mixtape)),
+                Map.entry("remix", context.getString(R.string.release_type_remix)),
+                Map.entry("soundtrack", context.getString(R.string.release_type_soundtrack)),
+                Map.entry("spokenword", context.getString(R.string.release_type_spoken_word))
         );
         this.view = null;
     }
@@ -59,14 +79,8 @@ public class AlbumSectionsAdapter extends RecyclerView.Adapter<AlbumSectionsAdap
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        Set<String> typeNames = albumMap.keySet();
-
-        String typeName = typeNames.stream()
-                .sorted()
-                .sorted(Comparator.comparingInt(orderTypes::indexOf))
-                .sorted(Comparator.comparing((String item) -> !orderTypes.contains(item)))
-                .toArray()[position].toString();
-        String sectionTitle = this.typeTitles.containsKey(typeName) ? this.typeTitles.get(typeName) : Character.toUpperCase(typeName.charAt(0)) + typeName.substring(1);
+        String typeName = sectionKeys.get(position);
+        String sectionTitle = ReleaseTypeSections.title(typeName, sectionTitles::get, typeNames::get);
         holder.item.typeTitle.setText(sectionTitle);
         holder.item.mainAlbumsSeeAllTextView.setTag(typeName);
 
@@ -87,11 +101,18 @@ public class AlbumSectionsAdapter extends RecyclerView.Adapter<AlbumSectionsAdap
 
     @Override
     public int getItemCount() {
-        return albumMap.size();
+        return sectionKeys.size();
     }
 
     public void setItems(Map<String, List<AlbumID3>> albumMap) {
         this.albumMap = albumMap;
+        // The view model hands over the sections already in display order (a LinkedHashMap);
+        // sort anyway so any other map still comes out right.
+        List<String> keys = new ArrayList<>(albumMap.keySet());
+        if (!(albumMap instanceof LinkedHashMap)) {
+            keys.sort(ReleaseTypeSections.SECTION_ORDER);
+        }
+        this.sectionKeys = keys;
         notifyDataSetChanged();
     }
 
