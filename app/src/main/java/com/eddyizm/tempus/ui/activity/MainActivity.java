@@ -113,7 +113,7 @@ public class MainActivity extends BaseActivity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         if (com.eddyizm.tempus.lan.LanRemoteVolume.dispatch(event)) return true;
-        if (com.eddyizm.tempus.tv.TvSupport.handleMenuKey(this, event)) return true;
+        if (com.eddyizm.tempus.tv.TvSupport.handleKey(this, event)) return true;
         return super.dispatchKeyEvent(event);
     }
 
@@ -875,6 +875,7 @@ public class MainActivity extends BaseActivity {
 
     private void fixUpEdgeToEdge() {
         View rootView = findViewById(android.R.id.content);
+        int[] tvSafeArea = com.eddyizm.tempus.tv.TvSupport.safeAreaPadding(this);
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             Insets displayCutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
@@ -882,10 +883,10 @@ public class MainActivity extends BaseActivity {
             int topPadding = Math.max(systemBars.top, displayCutout.top);
 
             rootView.setPadding(
-                    systemBars.left,
-                    topPadding,
-                    systemBars.right,
-                    0
+                    systemBars.left + tvSafeArea[0],
+                    topPadding + tvSafeArea[1],
+                    systemBars.right + tvSafeArea[0],
+                    tvSafeArea[1]
             );
 
             return new WindowInsetsCompat.Builder(insets)

@@ -2,6 +2,7 @@ package com.eddyizm.tempus.ui.activity.base;
 
 import android.Manifest;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,6 +22,7 @@ import androidx.media3.session.SessionToken;
 import com.eddyizm.tempus.helper.ThemeHelper;
 import com.eddyizm.tempus.service.DownloaderService;
 import com.eddyizm.tempus.service.MediaService;
+import com.eddyizm.tempus.tv.TvSupport;
 import com.eddyizm.tempus.ui.dialog.BatteryOptimizationDialog;
 import com.eddyizm.tempus.util.Flavors;
 import com.eddyizm.tempus.util.Preferences;
@@ -72,7 +74,15 @@ public class BaseActivity extends AppCompatActivity {
         super.onStop();
     }
 
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        // Larger text on a TV; unchanged on phones and tablets
+        super.attachBaseContext(TvSupport.wrap(newBase));
+    }
+
     private void checkBatteryOptimization() {
+        // A TV is always plugged in, and its settings offer no way to act on the prompt
+        if (TvSupport.isTv(this)) return;
         if (detectBatteryOptimization() && Preferences.askForOptimization()) {
             showBatteryOptimizationDialog();
         }

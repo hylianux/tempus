@@ -1,5 +1,7 @@
 package com.eddyizm.tempus.ui.adapter;
 
+import com.eddyizm.tempus.tv.TvSupport;
+
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
@@ -123,6 +125,10 @@ public class AlbumHorizontalAdapter extends RecyclerView.Adapter<AlbumHorizontal
             itemView.setOnLongClickListener(v -> onLongClick());
 
             item.albumMoreButton.setOnClickListener(v -> onLongClick());
+
+            // The row does the same on a long press (or the remote's menu key): one stop per row on a TV
+
+            TvSupport.skipFocusOnTv(item.albumMoreButton);
         }
 
         private void onClick() {

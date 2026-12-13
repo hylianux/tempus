@@ -10,6 +10,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.eddyizm.tempus.R;
+import com.eddyizm.tempus.tv.TvSupport;
 import com.eddyizm.tempus.databinding.ItemHorizontalDownloadBinding;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.helper.recyclerview.FastScrollbar;
@@ -438,6 +439,10 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
             itemView.setOnLongClickListener(v -> onLongClick());
 
             item.downloadedItemMoreButton.setOnClickListener(v -> onLongClick());
+
+            // The row does the same on a long press (or the remote's menu key): one stop per row on a TV
+
+            TvSupport.skipFocusOnTv(item.downloadedItemMoreButton);
         }
 
         public void onClick() {

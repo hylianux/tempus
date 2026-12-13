@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.eddyizm.tempus.R;
+import com.eddyizm.tempus.tv.TvSupport;
 import com.eddyizm.tempus.databinding.ItemHorizontalTrackBinding;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.interfaces.ClickCallback;
@@ -355,6 +356,10 @@ public class SongHorizontalAdapter extends RecyclerView.Adapter<SongHorizontalAd
             itemView.setOnLongClickListener(v -> onLongClick());
 
             item.searchResultSongMoreButton.setOnClickListener(v -> onLongClick());
+
+            // The row does the same on a long press (or the remote's menu key): one stop per row on a TV
+
+            TvSupport.skipFocusOnTv(item.searchResultSongMoreButton);
         }
 
         public void onClick() {

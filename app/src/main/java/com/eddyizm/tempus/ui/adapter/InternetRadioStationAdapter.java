@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.signature.ObjectKey;
 import com.eddyizm.tempus.R;
+import com.eddyizm.tempus.tv.TvSupport;
 import com.eddyizm.tempus.databinding.ItemHomeInternetRadioStationBinding;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.interfaces.ClickCallback;
@@ -125,6 +126,10 @@ public class InternetRadioStationAdapter extends RecyclerView.Adapter<InternetRa
             itemView.setOnLongClickListener(v -> onLongClick());
 
             item.internetRadioStationMoreButton.setOnClickListener(v -> onLongClick());
+
+            // The row does the same on a long press (or the remote's menu key): one stop per row on a TV
+
+            TvSupport.skipFocusOnTv(item.internetRadioStationMoreButton);
         }
 
         public void onClick() {

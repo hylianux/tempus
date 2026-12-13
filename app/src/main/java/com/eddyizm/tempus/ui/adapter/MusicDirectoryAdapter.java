@@ -1,5 +1,7 @@
 package com.eddyizm.tempus.ui.adapter;
 
+import com.eddyizm.tempus.tv.TvSupport;
+
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -108,6 +110,10 @@ public class MusicDirectoryAdapter extends RecyclerView.Adapter<MusicDirectoryAd
             itemView.setOnLongClickListener(v -> onLongClick());
 
             item.musicDirectoryMoreButton.setOnClickListener(v -> onClick());
+
+            // The row does the same on a long press (or the remote's menu key): one stop per row on a TV
+
+            TvSupport.skipFocusOnTv(item.musicDirectoryMoreButton);
             item.musicDirectoryPlayButton.setOnClickListener(v -> onPlayClick());
         }
 
