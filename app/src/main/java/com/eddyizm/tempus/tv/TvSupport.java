@@ -121,6 +121,25 @@ public final class TvSupport {
                 }
 
                 @Override
+                public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
+                    // A new page: leave the mini player (or nothing) for the page itself
+                    View view = f.getView();
+                    if (view == null || f instanceof DialogFragment) return;
+                    Activity activity = f.getActivity();
+                    View host = activity != null ? activity.findViewById(R.id.nav_host_fragment) : null;
+                    if (host == null || !isInside(host, view)) return;
+                    view.postDelayed(() -> {
+                        if (!view.isAttachedToWindow() || activity.isFinishing()) return;
+                        if (activity instanceof MainActivity && ((MainActivity) activity).isBottomSheetExpanded()) return;
+                        View focused = activity.getCurrentFocus();
+                        View sheet = activity.findViewById(R.id.player_bottom_sheet);
+                        boolean elsewhere = focused == null || isContainer(focused)
+                                || (sheet != null && isInside(sheet, focused));
+                        if (elsewhere) focusFirstVisible(view);
+                    }, 400);
+                }
+
+                @Override
                 public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f,
                                                   @NonNull View view, @Nullable Bundle state) {
                     if (f instanceof PlayerBottomSheetFragment && f.getActivity() instanceof MainActivity) {
@@ -145,6 +164,23 @@ public final class TvSupport {
                 marked[0] = null;
             }
             if (newFocus == null) return;
+            if (oldFocus != null && !oldFocus.isAttachedToWindow()) {
+                // The focused view went away (a new page opened) and the system handed the
+                // focus to the mini player: give it to the new page once it is laid out
+                View sheet = newFocus.getRootView().findViewById(R.id.player_bottom_sheet);
+                View host = newFocus.getRootView().findViewById(R.id.nav_host_fragment);
+                if (sheet != null && host != null && isInside(sheet, newFocus)) {
+                    for (int delay : new int[]{300, 800}) {
+                        host.postDelayed(() -> {
+                            if (newFocus.isFocused() && sheet.getHeight() > 0
+                                    && !(newFocus.getContext() instanceof MainActivity
+                                    && ((MainActivity) newFocus.getContext()).isBottomSheetExpanded())) {
+                                focusFirstVisible(host);
+                            }
+                        }, delay);
+                    }
+                }
+            }
             if (oldFocus != null && inHiddenPage(newFocus)) {
                 // Focus slipped into a ViewPager2 page that is off screen (the Podcast tab
                 // beside Music, say). Stay put; going up reaches the tabs instead.
@@ -163,7 +199,61 @@ public final class TvSupport {
             marked[0] = newFocus;
             original[0] = newFocus.getForeground();
             newFocus.setForeground(ring(newFocus));
+            if (lastDirection == View.FOCUS_DOWN) collapseAppBarAbove(newFocus);
+            // After the scroll that focus itself triggers has run
+            newFocus.post(() -> keepClearOfMiniPlayer(newFocus));
+            newFocus.postDelayed(() -> keepClearOfMiniPlayer(newFocus), 400);
         });
+    }
+
+    /**
+     * Touch scrolling folds a page's big header (the artist picture, say) away, but moving
+     * focus with the D-pad does not, which leaves the page a thin strip on a TV. Fold it
+     * when the focus goes down into the page; Up at the top brings it back.
+     */
+    private static void collapseAppBarAbove(View focused) {
+        if (insideAppBar(focused)) return;
+        List<AppBarLayout> bars = new ArrayList<>();
+        collect(focused.getRootView(), AppBarLayout.class, bars);
+        for (AppBarLayout bar : bars) {
+            if (bar.isShown() && bar.getTotalScrollRange() > 0 && !inHiddenPage(bar)
+                    && bar.getParent() instanceof View && isInside((View) bar.getParent(), focused)) {
+                bar.setExpanded(false, true);
+            }
+        }
+    }
+
+    /**
+     * Scrolling brings a focused view onto the screen, but the mini player lies over the
+     * bottom of the page: scroll on until the view sits above it.
+     */
+    private static void keepClearOfMiniPlayer(View focused) {
+        if (!focused.isAttachedToWindow() || !focused.isFocused()) return;
+        View sheet = focused.getRootView().findViewById(R.id.player_bottom_sheet);
+        if (sheet == null || !sheet.isShown() || isInside(sheet, focused)) return;
+
+        int[] at = new int[2];
+        sheet.getLocationOnScreen(at);
+        int sheetTop = at[1];
+        focused.getLocationOnScreen(at);
+        int bottom = at[1] + focused.getHeight();
+        float dp = focused.getResources().getDisplayMetrics().density;
+        int overlap = bottom - sheetTop + Math.round(8 * dp);
+        if (overlap <= 0 || at[1] >= sheetTop + Math.round(8 * dp) && focused.getHeight() == 0) return;
+
+        for (ViewParent p = focused.getParent(); p instanceof View; p = p.getParent()) {
+            View v = (View) p;
+            if ((v instanceof androidx.core.widget.NestedScrollView || v instanceof android.widget.ScrollView
+                    || (v instanceof androidx.recyclerview.widget.RecyclerView && v.canScrollVertically(1)))
+                    && v.canScrollVertically(1)) {
+                if (v instanceof androidx.recyclerview.widget.RecyclerView) {
+                    ((androidx.recyclerview.widget.RecyclerView) v).smoothScrollBy(0, overlap);
+                } else {
+                    v.scrollBy(0, overlap);
+                }
+                return;
+            }
+        }
     }
 
     private static boolean isContainer(View v) {
@@ -317,6 +407,13 @@ public final class TvSupport {
         }
     }
 
+    private static boolean insideToolbar(View view) {
+        for (ViewParent p = view.getParent(); p instanceof View; p = p.getParent()) {
+            if (p instanceof androidx.appcompat.widget.Toolbar) return true;
+        }
+        return false;
+    }
+
     private static boolean insideAppBar(View view) {
         for (ViewParent p = view.getParent(); p instanceof View; p = p.getParent()) {
             if (p instanceof AppBarLayout) return true;
@@ -423,6 +520,7 @@ public final class TvSupport {
     }
 
     private static boolean focusFirstVisible(View root) {
+        unblockFocus(root.getRootView());
         ArrayList<View> views = new ArrayList<>();
         collect(root, View.class, views);
         android.graphics.Rect rect = new android.graphics.Rect();
@@ -433,7 +531,8 @@ public final class TvSupport {
                     || !v.getGlobalVisibleRect(rect)) {
                 continue;
             }
-            long score = (long) rect.top * 10000 + rect.left;
+            // Page content before the toolbar above it
+            long score = (insideAppBar(v) || insideToolbar(v) ? 1L << 40 : 0) + (long) rect.top * 10000 + rect.left;
             if (score < bestScore) {
                 best = v;
                 bestScore = score;
